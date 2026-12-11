@@ -7,8 +7,8 @@ import Navbar from './components/Navbar';
 const inter = Inter({ subsets: ['latin'] });
 
 export const metadata: Metadata = {
-  title: 'PulseGuard - AI Vital Monitoring',
-  description: 'Showcasing ResNet-1D PPG Analysis',
+  title: 'PULSE - PPG Heart-Rate Estimation',
+  description: 'PULSE: heart-rate estimation from PPG signals with ResNet-1D and CNN-LSTM, with uncertainty estimates',
 };
 
 export default function RootLayout({

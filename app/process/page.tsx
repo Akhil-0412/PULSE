@@ -1,5 +1,5 @@
 
-import { ArrowRight, Cpu, Filter, Zap, BrainCircuit, Activity } from 'lucide-react';
+import { Cpu, Filter, Zap, BrainCircuit, Activity } from 'lucide-react';
 
 export default function ProcessPage() {
     return (
@@ -50,7 +50,7 @@ export default function ProcessPage() {
                     <div className="glass-card p-6 border-teal-500/30 bg-teal-900/10">
                         <h2 className="text-xl font-bold text-teal-300 mb-2">The Optimization</h2>
                         <p className="text-teal-100/70 mb-4">
-                            We analyzed the failure cases and realized the model wasn't lacking *capacity*,
+                            We analyzed the failure cases and realized the model wasn&apos;t lacking *capacity*,
                             it was lacking *clarity*.
                         </p>
                         <div className="flex flex-wrap gap-2">

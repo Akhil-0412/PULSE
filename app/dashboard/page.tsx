@@ -1,9 +1,8 @@
 'use client';
 import { useState, useEffect } from 'react';
-import Link from 'next/link';
 import { Users, ArrowLeftRight, Eye } from 'lucide-react';
 import { clsx } from 'clsx';
-import { ResponsiveContainer, LineChart, Line, XAxis, YAxis, Tooltip, Area } from 'recharts';
+import { ResponsiveContainer, ComposedChart, Line, XAxis, YAxis, Tooltip, Area } from 'recharts';
 
 // Model metadata
 const MODELS = [
@@ -85,13 +84,42 @@ const COLOR_MAP: Record<string, string> = {
     'text-red-500': '#ef4444',
 };
 
-const CustomTooltip = ({ active, payload, label }: any) => {
+interface ModelResult { actuals: number[]; preds: number[]; lower: number[]; upper: number[] }
+interface Point {
+    time: number;
+    groundTruth: number;
+    hr: number;
+    lowerCi: number;
+    upperCi: number;
+    ci: [number, number];
+    confidence: number;
+}
+interface TooltipEntry { dataKey?: string | number; value?: number | string; stroke?: string; payload?: Point }
+interface TooltipProps { active?: boolean; payload?: TooltipEntry[]; label?: string | number }
+
+function calculateConfidence(width: number) {
+    const score = 100 - width * 1.5;
+    return Math.max(0, Math.min(100, score));
+}
+
+function toPoints(d: ModelResult): Point[] {
+    return d.actuals.map((act, i) => ({
+        time: i * 4,
+        groundTruth: act,
+        hr: d.preds[i],
+        lowerCi: d.lower[i],
+        upperCi: d.upper[i],
+        ci: [d.lower[i], d.upper[i]],
+        confidence: calculateConfidence(d.upper[i] - d.lower[i]),
+    }));
+}
+
+const CustomTooltip = ({ active, payload, label }: TooltipProps) => {
     if (active && payload && payload.length) {
-        const hr = payload.find((p: any) => p.dataKey === 'hr');
-        const groundTruth = payload.find((p: any) => p.dataKey === 'groundTruth');
-        const upper = payload.find((p: any) => p.dataKey === 'upperCi');
-        const lower = payload.find((p: any) => p.dataKey === 'lowerCi');
-        const conf = payload[0]?.payload?.confidence || 0;
+        const hr = payload.find((p) => p.dataKey === 'hr');
+        const groundTruth = payload.find((p) => p.dataKey === 'groundTruth');
+        const point = payload[0]?.payload;
+        const conf = point?.confidence ?? 0;
 
         return (
             <div className="bg-slate-950 border border-slate-800 p-3 rounded-xl shadow-xl backdrop-blur-md">
@@ -108,7 +136,7 @@ const CustomTooltip = ({ active, payload, label }: any) => {
                         </div>
                     )}
 
-                    {upper && lower && (
+                    {point && point.confidence !== undefined && (
                         <div className="bg-slate-900/50 p-2 rounded-lg border border-slate-800 space-y-1">
                             <div className="flex items-center justify-between gap-4">
                                 <span className="text-slate-400 text-xs text-nowrap">Confidence Score:</span>
@@ -123,7 +151,7 @@ const CustomTooltip = ({ active, payload, label }: any) => {
                                 />
                             </div>
                             <div className="flex justify-between text-[10px] text-slate-500 font-mono pt-1">
-                                <span>Range: {Number(lower.value).toFixed(1)} - {Number(upper.value).toFixed(1)}</span>
+                                <span>Range: {point.lowerCi.toFixed(1)} - {point.upperCi.toFixed(1)}</span>
                             </div>
                         </div>
                     )}
@@ -144,31 +172,19 @@ const CustomTooltip = ({ active, payload, label }: any) => {
 export default function DashboardPage() {
     const [selectedModel, setSelectedModel] = useState<'resnet' | 'hybrid'>('hybrid');
     const [viewMode, setViewMode] = useState<'single' | 'comparison'>('single');
-    const [subjects, setSubjects] = useState<any[]>(SUBJECTS_HYBRID);
-    const [selectedSubj, setSelectedSubj] = useState<any>(SUBJECTS_HYBRID[0]);
-    const [graphData, setGraphData] = useState<any[]>([]);
-    const [comparisonData, setComparisonData] = useState<any>(null);
+    const [selectedId, setSelectedId] = useState<string>(SUBJECTS_HYBRID[0].id);
+    const [graphData, setGraphData] = useState<Point[]>([]);
+    const [comparisonData, setComparisonData] = useState<{ resnet: Point[]; hybrid: Point[] } | null>(null);
 
-    // Update subjects list when model changes
-    useEffect(() => {
-        const list = selectedModel === 'resnet' ? SUBJECTS_RESNET : SUBJECTS_HYBRID;
-        setSubjects(list);
-        if (!list.find(s => s.id === selectedSubj.id)) {
-            setSelectedSubj(list[0]);
-        } else {
-            // Re-select same subject ID from new list to get updated MAE/stats
-            const updated = list.find(s => s.id === selectedSubj.id);
-            if (updated) setSelectedSubj(updated);
-        }
-    }, [selectedModel]); // eslint-disable-line react-hooks/exhaustive-deps
+    // Subjects list and selection are derived: switching model keeps the same subject ID when present
+    const subjects = selectedModel === 'resnet' ? SUBJECTS_RESNET : SUBJECTS_HYBRID;
+    const selectedSubj = subjects.find(s => s.id === selectedId) ?? subjects[0];
 
     // Fetch Real Graph Data from Static JSON
     useEffect(() => {
-        if (!selectedSubj) return;
-
         fetch('/api/results')
             .then(res => res.json())
-            .then(fullData => {
+            .then((fullData: { data: Record<string, Record<string, ModelResult>> }) => {
                 const data = fullData.data[selectedSubj.id];
                 if (!data) return;
 
@@ -177,15 +193,7 @@ export default function DashboardPage() {
                     const modelData = data[selectedModel];
                     if (!modelData) return;
 
-                    const formatted = modelData.actuals.map((act: number, i: number) => ({
-                        time: i * 4,
-                        groundTruth: act,
-                        hr: modelData.preds[i],
-                        lowerCi: modelData.lower[i],
-                        upperCi: modelData.upper[i],
-                        // Calculate confidence based on CI width
-                        confidence: calculateConfidence(modelData.upper[i] - modelData.lower[i])
-                    }));
+                    const formatted = toPoints(modelData);
                     setGraphData(formatted);
                 }
 
@@ -193,30 +201,15 @@ export default function DashboardPage() {
                     const resnetData = data.resnet;
                     const hybridData = data.hybrid;
 
-                    const format = (d: any) => d.actuals.map((act: number, i: number) => ({
-                        time: i * 4,
-                        groundTruth: act,
-                        hr: d.preds[i],
-                        lowerCi: d.lower[i],
-                        upperCi: d.upper[i]
-                    }));
-
                     setComparisonData({
-                        resnet: resnetData ? format(resnetData) : [],
-                        hybrid: hybridData ? format(hybridData) : []
+                        resnet: resnetData ? toPoints(resnetData) : [],
+                        hybrid: hybridData ? toPoints(hybridData) : []
                     });
                 }
             })
             .catch(err => console.error("Failed to load results:", err));
 
     }, [selectedSubj, selectedModel, viewMode]);
-
-    function calculateConfidence(width: number) {
-        let score = 100 - (width * 1.5);
-        return Math.max(0, Math.min(100, score));
-    }
-
-    if (!selectedSubj) return <div className="p-10 text-white">Loading...</div>;
 
     const statusColor = getStatusColor(selectedSubj.status);
     const activeColor = COLOR_MAP[statusColor] || '#2dd4bf';
@@ -227,28 +220,6 @@ export default function DashboardPage() {
 
     return (
         <div className="min-h-screen bg-gradient-to-b from-slate-950 via-slate-900 to-slate-950">
-            {/* Header */}
-            <header className="border-b border-slate-800/50 backdrop-blur-xl bg-slate-950/80 sticky top-0 z-50">
-                <div className="max-w-7xl mx-auto px-6 py-4 flex items-center justify-between">
-                    <Link href="/" className="flex items-center gap-3 group">
-                        <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-rose-500 to-teal-500 flex items-center justify-center">
-                            <span className="text-white text-lg">❤️</span>
-                        </div>
-                        <span className="font-bold text-xl bg-gradient-to-r from-white to-slate-400 bg-clip-text text-transparent">
-                            PPG Analysis
-                        </span>
-                    </Link>
-                    <nav className="flex items-center gap-6">
-                        <Link href="/dashboard" className="text-rose-400 font-medium">
-                            Dashboard
-                        </Link>
-                        <Link href="/architecture" className="text-slate-400 hover:text-white transition-colors">
-                            Architecture
-                        </Link>
-                    </nav>
-                </div>
-            </header>
-
             <div className="max-w-7xl mx-auto px-6 py-8 space-y-6">
                 {/* Controls Row */}
                 <div className="flex items-center justify-between">
@@ -338,7 +309,7 @@ export default function DashboardPage() {
                                 return (
                                     <button
                                         key={subj.id}
-                                        onClick={() => setSelectedSubj(subj)}
+                                        onClick={() => setSelectedId(subj.id)}
                                         className={clsx(
                                             "w-full flex items-center justify-between p-3 rounded-lg text-sm transition-all",
                                             selectedSubj.id === subj.id
@@ -391,7 +362,7 @@ export default function DashboardPage() {
                                 {/* Graph */}
                                 <div className="h-[400px] bg-slate-950 rounded-xl p-4 border border-slate-800">
                                     <ResponsiveContainer width="100%" height="100%">
-                                        <LineChart data={graphData}>
+                                        <ComposedChart data={graphData}>
                                             <defs>
                                                 <linearGradient id="ciGradient" x1="0" y1="0" x2="0" y2="1">
                                                     <stop offset="0%" stopColor={activeColor} stopOpacity={0.3} />
@@ -413,23 +384,10 @@ export default function DashboardPage() {
                                                 width={60}
                                             />
                                             <Tooltip content={<CustomTooltip />} />
-                                            <Area
-                                                type="monotone"
-                                                dataKey="upperCi"
-                                                stroke="none"
-                                                fill="url(#ciGradient)"
-                                                fillOpacity={1}
-                                            />
-                                            <Area
-                                                type="monotone"
-                                                dataKey="lowerCi"
-                                                stroke="none"
-                                                fill="url(#ciGradient)"
-                                                fillOpacity={1}
-                                            />
-                                            <Line type="monotone" dataKey="hr" stroke={activeColor} strokeWidth={2} dot={false} />
-                                            <Line type="monotone" dataKey="groundTruth" stroke="#94a3b8" strokeWidth={1} strokeDasharray="5 5" dot={false} />
-                                        </LineChart>
+                                            <Area type="monotone" dataKey="ci" stroke="none" fill="url(#ciGradient)" fillOpacity={1} isAnimationActive={false} />
+                                            <Line type="monotone" dataKey="hr" stroke={activeColor} strokeWidth={2} dot={false} isAnimationActive={false} />
+                                            <Line type="monotone" dataKey="groundTruth" stroke="#94a3b8" strokeWidth={1} strokeDasharray="5 5" dot={false} isAnimationActive={false} />
+                                        </ComposedChart>
                                     </ResponsiveContainer>
                                 </div>
 
@@ -464,15 +422,14 @@ export default function DashboardPage() {
                                             </div>
                                             <div className="h-[300px] bg-slate-950 rounded-lg p-2">
                                                 <ResponsiveContainer width="100%" height="100%">
-                                                    <LineChart data={comparisonData.resnet}>
+                                                    <ComposedChart data={comparisonData.resnet}>
                                                         <XAxis dataKey="time" hide />
                                                         <YAxis domain={['auto', 'auto']} hide />
                                                         <Tooltip content={<CustomTooltip />} />
-                                                        <Area type="monotone" dataKey="upperCi" stroke="none" fill="#22d3ee" fillOpacity={0.1} />
-                                                        <Area type="monotone" dataKey="lowerCi" stroke="none" fill="#22d3ee" fillOpacity={0.1} />
-                                                        <Line type="monotone" dataKey="hr" stroke="#22d3ee" strokeWidth={2} dot={false} />
-                                                        <Line type="monotone" dataKey="groundTruth" stroke="#94a3b8" strokeWidth={1} strokeDasharray="5 5" dot={false} />
-                                                    </LineChart>
+                                                        <Area type="monotone" dataKey="ci" stroke="none" fill="#22d3ee" fillOpacity={0.1} isAnimationActive={false} />
+                                                        <Line type="monotone" dataKey="hr" stroke="#22d3ee" strokeWidth={2} dot={false} isAnimationActive={false} />
+                                                        <Line type="monotone" dataKey="groundTruth" stroke="#94a3b8" strokeWidth={1} strokeDasharray="5 5" dot={false} isAnimationActive={false} />
+                                                    </ComposedChart>
                                                 </ResponsiveContainer>
                                             </div>
                                             <div className="mt-4 space-y-2 text-sm">
@@ -493,15 +450,14 @@ export default function DashboardPage() {
                                             </div>
                                             <div className="h-[300px] bg-slate-950 rounded-lg p-2">
                                                 <ResponsiveContainer width="100%" height="100%">
-                                                    <LineChart data={comparisonData.hybrid}>
+                                                    <ComposedChart data={comparisonData.hybrid}>
                                                         <XAxis dataKey="time" hide />
                                                         <YAxis domain={['auto', 'auto']} hide />
                                                         <Tooltip content={<CustomTooltip />} />
-                                                        <Area type="monotone" dataKey="upperCi" stroke="none" fill="#f43f5e" fillOpacity={0.1} />
-                                                        <Area type="monotone" dataKey="lowerCi" stroke="none" fill="#f43f5e" fillOpacity={0.1} />
-                                                        <Line type="monotone" dataKey="hr" stroke="#f43f5e" strokeWidth={2} dot={false} />
-                                                        <Line type="monotone" dataKey="groundTruth" stroke="#94a3b8" strokeWidth={1} strokeDasharray="5 5" dot={false} />
-                                                    </LineChart>
+                                                        <Area type="monotone" dataKey="ci" stroke="none" fill="#f43f5e" fillOpacity={0.1} isAnimationActive={false} />
+                                                        <Line type="monotone" dataKey="hr" stroke="#f43f5e" strokeWidth={2} dot={false} isAnimationActive={false} />
+                                                        <Line type="monotone" dataKey="groundTruth" stroke="#94a3b8" strokeWidth={1} strokeDasharray="5 5" dot={false} isAnimationActive={false} />
+                                                    </ComposedChart>
                                                 </ResponsiveContainer>
                                             </div>
                                             <div className="mt-4 space-y-2 text-sm">

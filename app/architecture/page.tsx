@@ -221,28 +221,6 @@ const models = [
 export default function ArchitecturePage() {
     return (
         <div className="min-h-screen bg-gradient-to-b from-slate-950 via-slate-900 to-slate-950">
-            {/* Header */}
-            <header className="border-b border-slate-800/50 backdrop-blur-xl bg-slate-950/80 sticky top-0 z-50">
-                <div className="max-w-7xl mx-auto px-6 py-4 flex items-center justify-between">
-                    <Link href="/" className="flex items-center gap-3 group">
-                        <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-rose-500 to-teal-500 flex items-center justify-center">
-                            <span className="text-white text-lg">❤️</span>
-                        </div>
-                        <span className="font-bold text-xl bg-gradient-to-r from-white to-slate-400 bg-clip-text text-transparent">
-                            PPG Analysis
-                        </span>
-                    </Link>
-                    <nav className="flex items-center gap-6">
-                        <Link href="/dashboard" className="text-slate-400 hover:text-white transition-colors">
-                            Dashboard
-                        </Link>
-                        <Link href="/architecture" className="text-rose-400 font-medium">
-                            Architecture
-                        </Link>
-                    </nav>
-                </div>
-            </header>
-
             {/* Main Content */}
             <main className="max-w-7xl mx-auto px-6 py-12">
                 {/* Title Section */}
@@ -279,7 +257,7 @@ export default function ArchitecturePage() {
                                 </tr>
                             </thead>
                             <tbody>
-                                {models.map((model, idx) => (
+                                {models.map((model) => (
                                     <tr key={model.id} className="border-b border-slate-800/50 hover:bg-slate-800/30 transition-colors">
                                         <td className="px-6 py-4">
                                             <div className="flex items-center gap-3">

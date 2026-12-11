@@ -45,8 +45,8 @@ export default function Home() {
           <h3 className="text-2xl font-bold text-slate-100">The Dataset Challenge</h3>
           <p className="text-slate-400 leading-relaxed">
             The PhysioNet Pulse Transit Time dataset contains severe artifacts.
-            The README explicitly warns of <strong>"Issues in the files"</strong>, specifically
-            sensor displacement during 'Run' activities.
+            The README explicitly warns of <strong>&quot;Issues in the files&quot;</strong>, specifically
+            sensor displacement during &apos;Run&apos; activities.
           </p>
           <ul className="space-y-2 pt-2">
             <li className="flex items-center gap-2 text-red-300/80 text-sm">
@@ -69,7 +69,7 @@ export default function Home() {
           <p className="text-slate-400 leading-relaxed">
             We analyzed the signal frequency components and identified that the noise occupied
             specific bands. By applying a <strong>4th-Order Butterworth Filter (0.5-8Hz)</strong>,
-            we effectively "cleaned" the input before it even reached the AI.
+            we effectively &quot;cleaned&quot; the input before it even reached the AI.
           </p>
           <ul className="space-y-2 pt-2">
             <li className="flex items-center gap-2 text-teal-300/80 text-sm">

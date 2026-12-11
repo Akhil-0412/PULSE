@@ -3,7 +3,7 @@
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { clsx } from 'clsx';
-import { Activity, LayoutDashboard, FileText, Home } from 'lucide-react';
+import { Activity, LayoutDashboard, FileText, Home, Layers } from 'lucide-react';
 
 export default function Navbar() {
     const pathname = usePathname();
@@ -11,6 +11,7 @@ export default function Navbar() {
     const navItems = [
         { name: 'Overview', href: '/', icon: Home },
         { name: 'Process', href: '/process', icon: FileText },
+        { name: 'Architecture', href: '/architecture', icon: Layers },
         { name: 'Dashboard', href: '/dashboard', icon: LayoutDashboard },
     ];
 
@@ -24,7 +25,7 @@ export default function Navbar() {
                         <Activity className="w-6 h-6 text-teal-400" />
                     </div>
                     <span className="font-bold text-lg tracking-tight text-slate-100">
-                        Pulse<span className="text-teal-400">Guard</span>
+                        PULSE
                     </span>
                 </Link>
 
