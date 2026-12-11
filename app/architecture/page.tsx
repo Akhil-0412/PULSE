@@ -1,371 +1,115 @@
-'use client';
-
+import type { Metadata } from 'next';
 import Link from 'next/link';
-import { motion } from 'framer-motion';
+import { PhaseChart, Reveal } from '../components/viz';
+import { PHASES } from '../components/data';
 
-// Architecture diagrams as ASCII art (will be styled with code blocks)
-const TRANSFORMER_ARCH = `
-┌─────────────────────────────────────────────────────────┐
-│              Input: PPG + Accelerometer                 │
-│              (4 channels × 4000 samples @ 400Hz)        │
-└─────────────────────────────────────────────────────────┘
-                           │
-                           ▼
-┌─────────────────────────────────────────────────────────┐
-│                   Token Embedding                        │
-│                   Conv1D + Linear                        │
-│                   Projects to d_model=128               │
-└─────────────────────────────────────────────────────────┘
-                           │
-                           ▼
-┌─────────────────────────────────────────────────────────┐
-│               Positional Encoding                        │
-│               Sinusoidal (Learnable)                    │
-└─────────────────────────────────────────────────────────┘
-                           │
-                           ▼
-          ┌────────────────┴────────────────┐
-          │      Transformer Encoder        │
-          │      (4 Layers)                 │
-          │                                 │
-          │  ┌───────────────────────────┐  │
-          │  │  Multi-Head Attention     │  │
-          │  │  (8 Heads)                │  │
-          │  └───────────────────────────┘  │
-          │              │                  │
-          │              ▼                  │
-          │  ┌───────────────────────────┐  │
-          │  │  Add & Norm               │  │
-          │  └───────────────────────────┘  │
-          │              │                  │
-          │              ▼                  │
-          │  ┌───────────────────────────┐  │
-          │  │  Feed Forward (512)       │  │
-          │  └───────────────────────────┘  │
-          │              │                  │
-          │              ▼                  │
-          │  ┌───────────────────────────┐  │
-          │  │  Add & Norm               │  │
-          │  └───────────────────────────┘  │
-          └────────────────┬────────────────┘
-                           │
-                           ▼
-┌─────────────────────────────────────────────────────────┐
-│                Global Average Pooling                    │
-└─────────────────────────────────────────────────────────┘
-                           │
-                           ▼
-┌─────────────────────────────────────────────────────────┐
-│                Output: Heart Rate (BPM)                 │
-│                Linear(128 → 1)                          │
-└─────────────────────────────────────────────────────────┘
-`;
+export const metadata: Metadata = { title: 'Architecture - PULSE' };
 
-const RESNET_ARCH = `
-┌─────────────────────────────────────────────────────────┐
-│              Input: PPG + Accelerometer                 │
-│              (4 channels × 1600 samples @ 100Hz)        │
-└─────────────────────────────────────────────────────────┘
-                           │
-                           ▼
-┌─────────────────────────────────────────────────────────┐
-│                   Initial Conv Block                     │
-│         Conv1D(4→64, k=15, s=2) + BN + ReLU            │
-│                 MaxPool(k=3, s=2)                       │
-└─────────────────────────────────────────────────────────┘
-                           │
-                           ▼
-┌─────────────────────────────────────────────────────────┐
-│               ResNet Block 1 (×2)                       │
-│        ┌─────────────────────────────────┐             │
-│        │  Conv1D(64→64, k=3) + BN + ReLU │             │
-│        │  Conv1D(64→64, k=3) + BN        │             │
-│        │         + Skip Connection       │             │
-│        └─────────────────────────────────┘             │
-└─────────────────────────────────────────────────────────┘
-                           │
-                           ▼
-┌─────────────────────────────────────────────────────────┐
-│               ResNet Block 2 (×2)                       │
-│         Conv1D(64→128, k=3) + Downsample               │
-└─────────────────────────────────────────────────────────┘
-                           │
-                           ▼
-┌─────────────────────────────────────────────────────────┐
-│               ResNet Block 3 (×2)                       │
-│         Conv1D(128→256, k=3) + Downsample              │
-└─────────────────────────────────────────────────────────┘
-                           │
-                           ▼
-┌─────────────────────────────────────────────────────────┐
-│               ResNet Block 4 (×2)                       │
-│         Conv1D(256→512, k=3) + Downsample              │
-└─────────────────────────────────────────────────────────┘
-                           │
-                           ▼
-┌─────────────────────────────────────────────────────────┐
-│            Adaptive Average Pooling (1)                 │
-└─────────────────────────────────────────────────────────┘
-                           │
-                           ▼
-┌─────────────────────────────────────────────────────────┐
-│                Output: Heart Rate (BPM)                 │
-│                Linear(512 → 1)                          │
-└─────────────────────────────────────────────────────────┘
-`;
+const LAYERS = [
+  { name: 'Input', spec: '4 channels x 1600 samples', note: '16 s at 100 Hz: PPG plus accelerometry' },
+  { name: 'CNN feature extraction', spec: 'Conv1d 4 to 64 to 128 to 256', note: 'BatchNorm, ReLU and MaxPool after each block' },
+  { name: 'BiLSTM temporal encoder', spec: 'LSTM 256 to 128, bidirectional, 2 layers', note: 'Gradient clipping at 1.0' },
+  { name: 'Temporal attention', spec: 'Linear 256 to 64, Tanh, softmax weighted sum', note: 'Learns which time steps matter most for heart rate', accent: true },
+  { name: 'Regression head', spec: 'Dense 256 to 64 to 1, with dropout', note: 'Outputs heart rate in BPM' },
+  { name: 'Conformal prediction', spec: 'Split conformal, alpha = 0.1', note: '90% target coverage around the estimate' },
+];
 
-const CNNLSTM_ARCH = `
-┌─────────────────────────────────────────────────────────┐
-│              Input: PPG + Accelerometer                 │
-│              (4 channels × 1600 samples @ 100Hz)        │
-└─────────────────────────────────────────────────────────┘
-                           │
-                           ▼
-┌─────────────────────────────────────────────────────────┐
-│                  Conv Block 1                           │
-│       Conv1D(4→64, k=15, s=2) + BN + ReLU              │
-│              MaxPool(k=3, s=2)                          │
-│           Output: (64, 400)                             │
-└─────────────────────────────────────────────────────────┘
-                           │
-                           ▼
-┌─────────────────────────────────────────────────────────┐
-│                  Conv Block 2                           │
-│       Conv1D(64→128, k=7, s=2) + BN + ReLU             │
-│              MaxPool(k=3, s=2)                          │
-│           Output: (128, 100)                            │
-└─────────────────────────────────────────────────────────┘
-                           │
-                           ▼
-┌─────────────────────────────────────────────────────────┐
-│                  Conv Block 3                           │
-│       Conv1D(128→256, k=5, s=2) + BN + ReLU            │
-│           Output: (256, 50)                             │
-└─────────────────────────────────────────────────────────┘
-                           │
-                           ▼
-┌─────────────────────────────────────────────────────────┐
-│                   Reshape                               │
-│           (256, 50) → (50, 256)                        │
-│           Sequence length = 50                          │
-└─────────────────────────────────────────────────────────┘
-                           │
-                           ▼
-┌─────────────────────────────────────────────────────────┐
-│                Bidirectional LSTM                       │
-│           LSTM(256→128, layers=2)                      │
-│              Dropout = 0.3                              │
-│           Output: (50, 256)                             │
-└─────────────────────────────────────────────────────────┘
-                           │
-                           ▼
-┌─────────────────────────────────────────────────────────┐
-│                Temporal Attention                       │
-│       Learn weights for each timestep                   │
-│       Softmax → Weighted Sum                            │
-│           Output: (256)                                 │
-└─────────────────────────────────────────────────────────┘
-                           │
-                           ▼
-┌─────────────────────────────────────────────────────────┐
-│               Regression Head                           │
-│       Dropout(0.3) → Dense(256→64) → ReLU              │
-│              Dense(64→1)                                │
-└─────────────────────────────────────────────────────────┘
-                           │
-                           ▼
-┌─────────────────────────────────────────────────────────┐
-│                Output: Heart Rate (BPM)                 │
-└─────────────────────────────────────────────────────────┘
-`;
-
-const models = [
-    {
-        id: 'transformer',
-        name: 'TransPPG (Transformer)',
-        description: 'Self-attention based architecture for capturing long-range temporal dependencies in PPG signals.',
-        params: '~3.2M',
-        mae: '11.10',
-        status: 'Baseline',
-        architecture: TRANSFORMER_ARCH,
-        pros: ['Global context via attention', 'Parallel processing', 'Handles variable lengths'],
-        cons: ['High compute cost', 'Needs lots of data', 'Struggled with noisy subjects'],
-        color: 'from-purple-500 to-violet-600'
-    },
-    {
-        id: 'resnet',
-        name: 'ResNet-1D',
-        description: 'Deep residual network adapted for 1D time-series with skip connections and multi-scale feature extraction.',
-        params: '~2.0M',
-        mae: '5.93',
-        status: 'Improved',
-        architecture: RESNET_ARCH,
-        pros: ['Skip connections prevent gradient vanishing', 'Efficient training', 'Strong local feature extraction'],
-        cons: ['Limited long-range modeling', 'Global pooling loses temporal info'],
-        color: 'from-cyan-500 to-teal-600'
-    },
-    {
-        id: 'cnnlstm',
-        name: 'AttentionCNNLSTM',
-        description: 'Hybrid architecture combining CNN feature extraction with bidirectional LSTM temporal modeling and attention.',
-        params: '~1.05M',
-        mae: '5.40',
-        status: 'Best',
-        architecture: CNNLSTM_ARCH,
-        pros: ['CNN extracts local features', 'LSTM captures temporal dependencies', 'Attention focuses on important timesteps', 'Smallest model'],
-        cons: ['Sequential LSTM slower than CNN', 'More hyperparameters to tune'],
-        color: 'from-rose-500 to-pink-600'
-    }
+const TRAINING = [
+  ['Optimiser', 'AdamW, lr 1e-4, weight decay 1e-2'],
+  ['Scheduler', 'Cosine annealing over 50 epochs'],
+  ['Precision', 'Automatic mixed precision with GradScaler'],
+  ['Validation', 'Leave-One-Subject-Out across all 22 subjects'],
+  ['Uncertainty', 'Split conformal prediction, alpha = 0.1'],
 ];
 
 export default function ArchitecturePage() {
-    return (
-        <div className="min-h-screen bg-gradient-to-b from-slate-950 via-slate-900 to-slate-950">
-            {/* Main Content */}
-            <main className="max-w-7xl mx-auto px-6 py-12">
-                {/* Title Section */}
-                <motion.div
-                    initial={{ opacity: 0, y: 20 }}
-                    animate={{ opacity: 1, y: 0 }}
-                    transition={{ duration: 0.5 }}
-                    className="text-center mb-12"
-                >
-                    <h1 className="text-4xl font-bold text-white mb-4">
-                        Model Architectures
-                    </h1>
-                    <p className="text-slate-400 text-lg max-w-2xl mx-auto">
-                        Compare the three architectures explored for PPG-based heart rate estimation.
-                        From Transformer to ResNet to our custom CNN-LSTM hybrid.
-                    </p>
-                </motion.div>
+  return (
+    <div className="mx-auto max-w-6xl px-5 pt-14">
+      <header className="mb-14 max-w-2xl">
+        <p className="label-mono mb-3">Model deep dive</p>
+        <h1 className="font-display text-5xl leading-[1.02] sm:text-6xl">AttentionCNNLSTM</h1>
+        <p className="mt-5 text-lg leading-relaxed text-ink-2">
+          A CNN-BiLSTM-Attention hybrid with about 1.5M parameters. Convolutions find local rhythm,
+          the BiLSTM follows it through time, and attention weights the moments that carry the heart rate.
+        </p>
+      </header>
 
-                {/* Comparison Table */}
-                <motion.div
-                    initial={{ opacity: 0, y: 20 }}
-                    animate={{ opacity: 1, y: 0 }}
-                    transition={{ duration: 0.5, delay: 0.1 }}
-                    className="mb-16"
-                >
-                    <div className="bg-slate-900/50 rounded-2xl border border-slate-800 overflow-hidden">
-                        <table className="w-full">
-                            <thead>
-                                <tr className="border-b border-slate-800">
-                                    <th className="text-left px-6 py-4 text-slate-400 font-medium">Model</th>
-                                    <th className="text-center px-6 py-4 text-slate-400 font-medium">Parameters</th>
-                                    <th className="text-center px-6 py-4 text-slate-400 font-medium">Avg MAE (BPM)</th>
-                                    <th className="text-center px-6 py-4 text-slate-400 font-medium">Status</th>
-                                </tr>
-                            </thead>
-                            <tbody>
-                                {models.map((model) => (
-                                    <tr key={model.id} className="border-b border-slate-800/50 hover:bg-slate-800/30 transition-colors">
-                                        <td className="px-6 py-4">
-                                            <div className="flex items-center gap-3">
-                                                <div className={`w-3 h-3 rounded-full bg-gradient-to-r ${model.color}`} />
-                                                <span className="text-white font-medium">{model.name}</span>
-                                            </div>
-                                        </td>
-                                        <td className="text-center px-6 py-4 text-slate-300 font-mono">{model.params}</td>
-                                        <td className="text-center px-6 py-4">
-                                            <span className={`font-bold ${model.status === 'Best' ? 'text-green-400' : model.status === 'Improved' ? 'text-cyan-400' : 'text-slate-400'}`}>
-                                                {model.mae}
-                                            </span>
-                                        </td>
-                                        <td className="text-center px-6 py-4">
-                                            <span className={`px-3 py-1 rounded-full text-xs font-medium ${model.status === 'Best' ? 'bg-green-500/20 text-green-400' :
-                                                    model.status === 'Improved' ? 'bg-cyan-500/20 text-cyan-400' :
-                                                        'bg-slate-700 text-slate-400'
-                                                }`}>
-                                                {model.status}
-                                            </span>
-                                        </td>
-                                    </tr>
-                                ))}
-                            </tbody>
-                        </table>
+      <div className="grid gap-12 lg:grid-cols-[1.2fr_1fr]">
+        <section aria-labelledby="stack-title">
+          <h2 id="stack-title" className="sr-only">Layer stack</h2>
+          <ol className="space-y-0">
+            {LAYERS.map((l, i) => (
+              <li key={l.name}>
+                <Reveal delay={i * 0.05}>
+                  <div className={l.accent ? 'border border-signal bg-signal/10 p-4' : 'glass p-4'}>
+                    <div className="flex flex-wrap items-baseline justify-between gap-x-4">
+                      <h3 className="font-semibold">{l.name}</h3>
+                      <p className="font-mono text-[0.78rem] text-graphite">{l.spec}</p>
                     </div>
-                </motion.div>
+                    <p className="mt-1 text-sm text-ink-2">{l.note}</p>
+                  </div>
+                </Reveal>
+                {i < LAYERS.length - 1 && (
+                  <div aria-hidden="true" className="mx-auto h-5 w-px bg-ink" />
+                )}
+              </li>
+            ))}
+          </ol>
+        </section>
 
-                {/* Architecture Cards */}
-                <div className="space-y-12">
-                    {models.map((model, idx) => (
-                        <motion.div
-                            key={model.id}
-                            initial={{ opacity: 0, y: 30 }}
-                            animate={{ opacity: 1, y: 0 }}
-                            transition={{ duration: 0.5, delay: 0.2 + idx * 0.1 }}
-                            className="bg-slate-900/50 rounded-2xl border border-slate-800 overflow-hidden"
-                        >
-                            {/* Card Header */}
-                            <div className={`bg-gradient-to-r ${model.color} p-6`}>
-                                <div className="flex items-center justify-between">
-                                    <div>
-                                        <h2 className="text-2xl font-bold text-white">{model.name}</h2>
-                                        <p className="text-white/80 mt-1">{model.description}</p>
-                                    </div>
-                                    <div className="text-right">
-                                        <div className="text-3xl font-bold text-white">{model.mae}</div>
-                                        <div className="text-white/60 text-sm">BPM MAE</div>
-                                    </div>
-                                </div>
-                            </div>
-
-                            {/* Card Body */}
-                            <div className="p-6 grid grid-cols-1 lg:grid-cols-3 gap-6">
-                                {/* Architecture Diagram */}
-                                <div className="lg:col-span-2">
-                                    <h3 className="text-slate-400 font-medium mb-3">Architecture Diagram</h3>
-                                    <pre className="bg-slate-950 rounded-xl p-4 overflow-x-auto text-xs text-slate-300 font-mono border border-slate-800">
-                                        {model.architecture}
-                                    </pre>
-                                </div>
-
-                                {/* Pros & Cons */}
-                                <div className="space-y-6">
-                                    <div>
-                                        <h3 className="text-slate-400 font-medium mb-3">✅ Advantages</h3>
-                                        <ul className="space-y-2">
-                                            {model.pros.map((pro, i) => (
-                                                <li key={i} className="flex items-start gap-2 text-sm text-green-400">
-                                                    <span className="mt-1">•</span>
-                                                    <span>{pro}</span>
-                                                </li>
-                                            ))}
-                                        </ul>
-                                    </div>
-                                    <div>
-                                        <h3 className="text-slate-400 font-medium mb-3">⚠️ Limitations</h3>
-                                        <ul className="space-y-2">
-                                            {model.cons.map((con, i) => (
-                                                <li key={i} className="flex items-start gap-2 text-sm text-yellow-400">
-                                                    <span className="mt-1">•</span>
-                                                    <span>{con}</span>
-                                                </li>
-                                            ))}
-                                        </ul>
-                                    </div>
-                                    <div className="pt-4 border-t border-slate-800">
-                                        <div className="flex items-center justify-between text-sm">
-                                            <span className="text-slate-500">Parameters</span>
-                                            <span className="text-white font-mono">{model.params}</span>
-                                        </div>
-                                    </div>
-                                </div>
-                            </div>
-                        </motion.div>
-                    ))}
+        <div className="space-y-10">
+          <section aria-labelledby="train-title">
+            <h2 id="train-title" className="mb-4 font-display text-3xl">Training</h2>
+            <dl className="border-t border-ink">
+              {TRAINING.map(([k, v]) => (
+                <div key={k} className="grid grid-cols-[6.5rem_1fr] gap-3 border-b border-rule py-2.5 text-sm">
+                  <dt className="label-mono pt-0.5">{k}</dt>
+                  <dd>{v}</dd>
                 </div>
+              ))}
+            </dl>
+          </section>
 
-                {/* Back to Dashboard */}
-                <div className="mt-12 text-center">
-                    <Link
-                        href="/dashboard"
-                        className="inline-flex items-center gap-2 px-6 py-3 bg-gradient-to-r from-rose-500 to-teal-500 rounded-xl text-white font-medium hover:opacity-90 transition-opacity"
-                    >
-                        ← Back to Dashboard
-                    </Link>
-                </div>
-            </main>
+          <section aria-labelledby="evo-title">
+            <h2 id="evo-title" className="mb-4 font-display text-3xl">Architecture evolution</h2>
+            <div className="glass p-5"><PhaseChart /></div>
+          </section>
         </div>
-    );
+      </div>
+
+      <section aria-labelledby="table-title" className="mt-20">
+        <h2 id="table-title" className="mb-4 font-display text-3xl">Phase comparison</h2>
+        <div className="overflow-x-auto">
+          <table className="w-full min-w-[560px] border-t border-ink text-left text-sm">
+            <caption className="sr-only">Mean absolute error and parameters by phase</caption>
+            <thead>
+              <tr className="label-mono border-b border-rule">
+                <th scope="col" className="py-2 font-normal">Phase</th>
+                <th scope="col" className="py-2 font-normal">Model</th>
+                <th scope="col" className="py-2 font-normal">Architecture</th>
+                <th scope="col" className="py-2 text-right font-normal">MAE (BPM)</th>
+                <th scope="col" className="py-2 text-right font-normal">vs baseline</th>
+                <th scope="col" className="py-2 text-right font-normal">Parameters</th>
+              </tr>
+            </thead>
+            <tbody>
+              {PHASES.map((p) => (
+                <tr key={p.phase} className={`border-b border-rule ${p.phase === 3 ? 'font-semibold text-signal-deep' : ''}`}>
+                  <td className="py-3 font-mono">{p.phase}</td>
+                  <td className="py-3">{p.name}</td>
+                  <td className="py-3">{p.arch}</td>
+                  <td className="py-3 text-right font-mono">{p.mae.toFixed(2)}</td>
+                  <td className="py-3 text-right">{p.delta}</td>
+                  <td className="py-3 text-right font-mono">{p.params}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+        <Link href="/dashboard" className="mt-8 inline-block bg-ink px-5 py-3 text-sm text-paper transition-colors hover:bg-signal">
+          See per-subject results
+        </Link>
+      </section>
+    </div>
+  );
 }

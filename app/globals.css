@@ -1,69 +1,91 @@
 @import "tailwindcss";
 
 @theme {
-  --color-border: hsl(217.2 32.6% 17.5%);
-  --color-input: hsl(217.2 32.6% 17.5%);
-  --color-ring: hsl(173 80% 40%);
-  --color-background: hsl(222.2 84% 4.9%);
-  --color-foreground: hsl(210 40% 98%);
+  --color-paper: #e9ece6;
+  --color-paper-2: #dfe3dc;
+  --color-sheet: #f5f6f2;
+  --color-ink: #15191b;
+  --color-ink-2: #20262a;
+  --color-graphite: #5a6368;
+  --color-rule: #bcc3bb;
+  --color-signal: #d62f26;
+  --color-signal-deep: #b3231c;
+  --color-steel: #3c6a86;
+  --color-amber: #c98a12;
 
-  --color-primary: hsl(173 80% 40%);
-  --color-primary-foreground: hsl(222.2 47.4% 11.2%);
-
-  --color-secondary: hsl(217.2 32.6% 17.5%);
-  --color-secondary-foreground: hsl(210 40% 98%);
-
-  --color-destructive: hsl(0 62.8% 30.6%);
-  --color-destructive-foreground: hsl(210 40% 98%);
-
-  --color-muted: hsl(217.2 32.6% 17.5%);
-  --color-muted-foreground: hsl(215 20.2% 65.1%);
-
-  --color-accent: hsl(217.2 32.6% 17.5%);
-  --color-accent-foreground: hsl(210 40% 98%);
-
-  --color-popover: hsl(222.2 84% 4.9%);
-  --color-popover-foreground: hsl(210 40% 98%);
-
-  --color-card: hsl(222.2 84% 4.9%);
-  --color-card-foreground: hsl(210 40% 98%);
+  --font-display: var(--font-display), ui-serif, Georgia, serif;
+  --font-sans: var(--font-sans), ui-sans-serif, system-ui, sans-serif;
+  --font-mono: var(--font-mono), ui-monospace, monospace;
 }
 
-/*
-  The default border color has changed to `currentColor` in Tailwind CSS v4,
-  so we've added these compatibility styles to sure everything still looks the same as it did with v3.
-*/
-@layer base {
+html { scroll-behavior: smooth; }
+body {
+  background: var(--color-paper);
+  color: var(--color-ink);
+  font-family: var(--font-sans);
+  font-variant-numeric: tabular-nums;
+  -webkit-font-smoothing: antialiased;
+}
+::selection { background: var(--color-signal); color: #fff; }
 
-  *,
-  ::after,
-  ::before,
-  ::backdrop,
-  ::file-selector-button {
-    border-color: var(--color-gray-200, currentColor);
-  }
+/* ECG-paper grid: 8px minor, 40px major */
+.ecg-grid {
+  background-image:
+    linear-gradient(to right, rgb(21 25 27 / 0.12) 1px, transparent 1px),
+    linear-gradient(to bottom, rgb(21 25 27 / 0.12) 1px, transparent 1px),
+    linear-gradient(to right, rgb(21 25 27 / 0.05) 1px, transparent 1px),
+    linear-gradient(to bottom, rgb(21 25 27 / 0.05) 1px, transparent 1px);
+  background-size: 40px 40px, 40px 40px, 8px 8px, 8px 8px;
+}
+.ecg-grid-dark {
+  background-image:
+    linear-gradient(to right, rgb(255 255 255 / 0.09) 1px, transparent 1px),
+    linear-gradient(to bottom, rgb(255 255 255 / 0.09) 1px, transparent 1px),
+    linear-gradient(to right, rgb(255 255 255 / 0.04) 1px, transparent 1px),
+    linear-gradient(to bottom, rgb(255 255 255 / 0.04) 1px, transparent 1px);
+  background-size: 40px 40px, 40px 40px, 8px 8px, 8px 8px;
 }
 
-/* Glassmorphism Utilities */
-@utility glass-panel {
-  @apply bg-slate-900/50 backdrop-blur-xl border border-slate-800/50 shadow-xl;
+/* Glass sheet on the grid */
+.glass {
+  background: rgb(245 246 242 / 0.72);
+  backdrop-filter: blur(14px) saturate(1.1);
+  border: 1px solid rgb(21 25 27 / 0.14);
+  box-shadow: 0 1px 0 rgb(255 255 255 / 0.7) inset, 0 18px 40px -24px rgb(21 25 27 / 0.35);
+}
+.panel-dark {
+  background: var(--color-ink);
+  color: #e9ece6;
+  border: 1px solid #000;
+  box-shadow: 0 24px 50px -28px rgb(21 25 27 / 0.7);
 }
 
-@utility glass-card {
-  @apply bg-slate-800/40 backdrop-blur-md border border-slate-700/50 rounded-xl hover:bg-slate-800/60 transition-all duration-300;
+.label-mono {
+  font-family: var(--font-mono);
+  font-size: 0.72rem;
+  letter-spacing: 0.02em;
+  color: var(--color-graphite);
 }
 
-@utility text-gradient {
-  @apply bg-clip-text text-transparent bg-linear-to-r from-teal-400 to-cyan-400;
+:focus-visible {
+  outline: 2px solid var(--color-signal);
+  outline-offset: 3px;
+  border-radius: 2px;
 }
 
-@layer base {
-  body {
-    @apply bg-background text-foreground;
-    border-color: var(--color-border);
-  }
+/* Signal trace draw + scan animation */
+@keyframes trace { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
+.trace-draw { stroke-dasharray: 1; stroke-dashoffset: 1; animation: trace 2.4s cubic-bezier(.6,.05,.2,1) .2s forwards; }
+@keyframes scan { from { transform: translateX(0); } to { transform: translateX(100%); } }
+@keyframes blink { 50% { opacity: .25; } }
+.live-dot { animation: blink 1.6s steps(2, jump-none) infinite; }
 
-  * {
-    border-color: var(--color-border);
-  }
+.custom-scrollbar::-webkit-scrollbar { width: 6px; }
+.custom-scrollbar::-webkit-scrollbar-thumb { background: #4a5358; border-radius: 3px; }
+
+@media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto; }
+  .trace-draw { animation: none; stroke-dashoffset: 0; }
+  .live-dot { animation: none; }
+  *, ::before, ::after { transition-duration: 0.01ms !important; animation-duration: 0.01ms !important; }
 }

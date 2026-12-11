@@ -1,129 +1,73 @@
+import type { Metadata } from 'next';
+import { ConformalBand, LosoExplainer, PhaseChart, PipelineViz, Reveal } from '../components/viz';
 
-import { Cpu, Filter, Zap, BrainCircuit, Activity } from 'lucide-react';
+export const metadata: Metadata = { title: 'Method - PULSE' };
+
+const STEPS = [
+  {
+    title: 'Start from the PhysioNet PTT-PPG dataset',
+    body: '22 healthy subjects performing sit, walk and run activities. Each record has 4-channel PPG, 3-axis accelerometry and an ECG-derived heart rate as ground truth.',
+  },
+  {
+    title: 'Cut the recording into 16 s windows',
+    body: 'Windows are 16 seconds at 100 Hz, 1600 samples each. A 4 s step gives 75% overlap. Low-quality windows are kept, not filtered out.',
+  },
+  {
+    title: 'Convert each window to an STFT spectrogram',
+    body: 'A short-time Fourier transform produces a log-magnitude, normalised 2-D image. Heart rate becomes a clear spectral peak, which is easier for convolutional filters to find than a raw 1-D trace.',
+    viz: 'pipeline',
+  },
+  {
+    title: 'Augment the training set by 15% with a DCGAN',
+    body: 'A deep convolutional GAN trained on the real windows generates synthetic PPG, covering motion-artifact morphologies that are under-represented in only 22 subjects.',
+  },
+  {
+    title: 'Train the model in three phases',
+    body: 'We started with a Transformer (TransPPG), moved to ResNet-1D as the phase-2 baseline, and settled on AttentionCNNLSTM: a CNN feature extractor, a bidirectional LSTM and temporal attention.',
+    viz: 'phases',
+  },
+  {
+    title: 'Validate with Leave-One-Subject-Out',
+    body: 'Each of the 22 subjects is held out once while the model trains on the other 21. Noisy subjects are included, so the reported error is not inflated by a clean-only subset.',
+    viz: 'loso',
+  },
+  {
+    title: 'Calibrate intervals with split conformal prediction',
+    body: 'With alpha = 0.1, a held-out calibration set sets the interval width so intervals target 90% coverage. Each output is an estimate in BPM plus a lower and upper bound.',
+    viz: 'cp',
+  },
+];
 
 export default function ProcessPage() {
-    return (
-        <div className="space-y-12 animate-in slide-in-from-bottom-4 duration-700">
+  return (
+    <div className="mx-auto max-w-6xl px-5 pt-14">
+      <header className="mb-14 max-w-2xl">
+        <p className="label-mono mb-3">Method</p>
+        <h1 className="font-display text-5xl leading-[1.02] sm:text-6xl">How PULSE gets from signal to interval</h1>
+        <p className="mt-5 text-lg leading-relaxed text-ink-2">
+          Seven steps, from raw PhysioNet recordings to a calibrated heart-rate estimate.
+        </p>
+      </header>
 
-            <div className="space-y-4">
-                <h1 className="text-4xl font-bold text-white">The Evolution</h1>
-                <p className="text-slate-400 max-w-2xl">
-                    How we pivoted from a complex Transformer to a streamlined ResNet-1D to achieve medical-grade accuracy.
-                </p>
-            </div>
-
-            {/* Timeline Steps */}
-            <div className="relative border-l border-slate-800 ml-4 space-y-12 pb-12">
-
-                {/* Phase 1 */}
-                <div className="pl-10 relative">
-                    <div className="absolute -left-3 top-0 w-6 h-6 rounded-full bg-slate-800 border-4 border-[#020617] ring-1 ring-slate-700" />
-
-                    <div className="glass-card p-6 border-slate-700/50">
-                        <div className="flex items-center gap-3 mb-4">
-                            <div className="p-2 bg-purple-500/10 rounded text-purple-400">
-                                <Cpu className="w-5 h-5" />
-                            </div>
-                            <h2 className="text-xl font-bold text-slate-200">Phase 1: The Transformer</h2>
-                        </div>
-                        <p className="text-slate-400 mb-4">
-                            We started with a <code>TransPPG</code> architecture, assuming Self-Attention was needed
-                            to model long-range dependencies in the 8-second window.
-                        </p>
-                        <div className="grid grid-cols-2 gap-4 bg-slate-900/50 p-4 rounded-lg border border-slate-800">
-                            <div>
-                                <div className="text-xs text-slate-500 uppercase font-semibold">MAE Score</div>
-                                <div className="text-2xl font-bold text-red-400">11.11 BPM</div>
-                            </div>
-                            <div>
-                                <div className="text-xs text-slate-500 uppercase font-semibold">Issue</div>
-                                <div className="text-sm text-slate-300">Overfitting to noise</div>
-                            </div>
-                        </div>
-                    </div>
-                </div>
-
-                {/* Pivot Point */}
-                <div className="pl-10 relative">
-                    <div className="absolute -left-3 top-0 w-6 h-6 rounded-full bg-teal-500 border-4 border-[#020617] ring-1 ring-teal-500 shadow-[0_0_10px_rgba(20,184,166,0.5)]" />
-
-                    <div className="glass-card p-6 border-teal-500/30 bg-teal-900/10">
-                        <h2 className="text-xl font-bold text-teal-300 mb-2">The Optimization</h2>
-                        <p className="text-teal-100/70 mb-4">
-                            We analyzed the failure cases and realized the model wasn&apos;t lacking *capacity*,
-                            it was lacking *clarity*.
-                        </p>
-                        <div className="flex flex-wrap gap-2">
-                            <span className="px-3 py-1 rounded-full bg-teal-500/20 text-teal-300 text-xs font-semibold border border-teal-500/20 flex items-center gap-1">
-                                <Filter className="w-3 h-3" /> 0.5-8Hz Filter
-                            </span>
-                            <span className="px-3 py-1 rounded-full bg-teal-500/20 text-teal-300 text-xs font-semibold border border-teal-500/20 flex items-center gap-1">
-                                <Zap className="w-3 h-3" /> 16s Window
-                            </span>
-                        </div>
-                    </div>
-                </div>
-
-                {/* Phase 2 */}
-                <div className="pl-10 relative">
-                    <div className="absolute -left-3 top-0 w-6 h-6 rounded-full bg-slate-800 border-4 border-[#020617] ring-1 ring-slate-700" />
-
-                    <div className="glass-card p-6 border-slate-700/50">
-                        <div className="flex items-center gap-3 mb-4">
-                            <div className="p-2 bg-blue-500/10 rounded text-blue-400">
-                                <Activity className="w-5 h-5" />
-                            </div>
-                            <h2 className="text-xl font-bold text-slate-200">Phase 2: ResNet-1D</h2>
-                        </div>
-                        <p className="text-slate-400 mb-4">
-                            We switched to a lighter, deeper Convolutional Network. The 1D-CNN was extremely
-                            efficient on the RTX 4060, allowing faster convergence.
-                        </p>
-                        <div className="grid grid-cols-2 gap-4 bg-slate-900/50 p-4 rounded-lg border border-slate-800">
-                            <div>
-                                <div className="text-xs text-slate-500 uppercase font-semibold">MAE Score</div>
-                                <div className="text-2xl font-bold text-green-400">5.93 BPM</div>
-                            </div>
-                            <div>
-                                <div className="text-xs text-slate-500 uppercase font-semibold">Improvement</div>
-                                <div className="text-sm text-green-300 font-bold">47% Reduction</div>
-                            </div>
-                        </div>
-                    </div>
-                </div>
-
-                {/* Phase 3 */}
-                <div className="pl-10 relative">
-                    <div className="absolute -left-3 top-0 w-6 h-6 rounded-full bg-rose-500 border-4 border-[#020617] ring-1 ring-rose-500 shadow-[0_0_15px_rgba(244,63,94,0.6)]" />
-
-                    <div className="glass-card p-6 border-rose-500/30 bg-rose-900/10">
-                        <div className="flex items-center gap-3 mb-4">
-                            <div className="p-2 bg-rose-500/10 rounded text-rose-400">
-                                <BrainCircuit className="w-5 h-5" />
-                            </div>
-                            <h2 className="text-xl font-bold text-white">Phase 3: AttentionCNNLSTM <span className="text-xs bg-rose-500/20 text-rose-300 px-2 py-0.5 rounded ml-2 border border-rose-500/30">CUSTOM</span></h2>
-                        </div>
-                        <p className="text-rose-100/80 mb-4">
-                            To break the 5.9 BPM barrier, we engineered a <strong>custom hybrid architecture</strong>.
-                            We combined the feature extraction power of CNNs with the temporal memory of Bi-LSTMs and
-                            added an Attention mechanism to focus on the cleanest signal segments.
-                        </p>
-                        <div className="grid grid-cols-2 gap-4 bg-slate-900/50 p-4 rounded-lg border border-slate-800">
-                            <div>
-                                <div className="text-xs text-slate-500 uppercase font-semibold">MAE Score</div>
-                                <div className="text-2xl font-bold text-white">5.40 BPM</div>
-                            </div>
-                            <div>
-                                <div className="text-xs text-slate-500 uppercase font-semibold">Status</div>
-                                <div className="text-sm text-green-400 font-bold flex items-center gap-2">
-                                    Best Model Yet <Zap className="w-3 h-3" />
-                                </div>
-                            </div>
-                        </div>
-                    </div>
-                </div>
-
-            </div>
-        </div>
-    );
+      <ol className="relative space-y-16 border-l border-ink pl-7 sm:pl-12">
+        {STEPS.map((s, i) => (
+          <li key={s.title} className="relative">
+            <span className="absolute -left-[2.45rem] top-1 flex h-7 w-7 items-center justify-center bg-ink font-mono text-xs text-paper sm:-left-[3.7rem]" aria-hidden="true">
+              {i + 1}
+            </span>
+            <Reveal>
+              <h2 className="font-display text-3xl leading-tight sm:text-4xl">{s.title}</h2>
+              <p className="mt-3 max-w-[62ch] leading-relaxed text-ink-2">{s.body}</p>
+              <div className="mt-6">
+                {s.viz === 'pipeline' && <PipelineViz />}
+                {s.viz === 'phases' && <div className="glass max-w-xl p-5"><PhaseChart /></div>}
+                {s.viz === 'loso' && <div className="max-w-xl"><LosoExplainer /></div>}
+                {s.viz === 'cp' && <ConformalBand className="max-w-xl" />}
+              </div>
+            </Reveal>
+          </li>
+        ))}
+      </ol>
+    </div>
+  );
 }
