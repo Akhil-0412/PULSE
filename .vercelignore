@@ -1,0 +1,17 @@
+data/
+results/
+src/
+backend/
+frontend/
+web_app/
+webapp/
+*.npy
+*.pt
+*.pth
+*.onnx
+*.ipynb
+export_data.py
+requirements.txt
+.venv/
+venv/
+__pycache__/
