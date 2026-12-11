@@ -123,8 +123,8 @@ export function PipelineViz() {
             <g key={t as string}>
               <motion.rect
                 x={x as number} y="38" width="40" height="44" fill={i === 2 ? '#d62f26' : '#f5f6f2'} stroke="#15191b" strokeWidth="1.2"
-                initial={reduce ? false : { opacity: 0, y: 46 }}
-                whileInView={{ opacity: 1, y: 38 }}
+                initial={reduce ? false : { opacity: 0, y: 8 }}
+                whileInView={{ opacity: 1, y: 0 }}
                 viewport={{ once: true }}
                 transition={{ delay: 0.15 * i, duration: 0.5, ease: EASE }}
               />

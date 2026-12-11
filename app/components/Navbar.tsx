@@ -22,7 +22,7 @@ export default function Navbar() {
           <svg width="30" height="16" viewBox="0 0 30 16" aria-hidden="true" className="text-signal">
             <path d="M0 9h8l2-6 4 12 3-9 2 3h11" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round" strokeLinecap="round" />
           </svg>
-          <span className="font-mono text-[0.95rem] font-medium tracking-[0.18em]">PULSE</span>
+          <span className="hidden font-mono text-[0.95rem] sm:inline font-medium tracking-[0.18em]">PULSE</span>
         </Link>
         <ul className="flex items-center gap-0.5">
           {NAV.map((item) => {
@@ -33,7 +33,7 @@ export default function Navbar() {
                   href={item.href}
                   aria-current={active ? 'page' : undefined}
                   className={clsx(
-                    'relative block px-2.5 py-2 text-[0.82rem] transition-colors sm:px-3.5 sm:text-sm',
+                    'relative block px-2 py-2 text-[0.82rem] transition-colors sm:px-3.5 sm:text-sm',
                     active ? 'text-ink' : 'text-graphite hover:text-ink'
                   )}
                 >
@@ -41,7 +41,7 @@ export default function Navbar() {
                   <span
                     aria-hidden="true"
                     className={clsx(
-                      'absolute inset-x-2.5 -bottom-px h-0.5 origin-left bg-signal transition-transform duration-300 sm:inset-x-3.5',
+                      'absolute inset-x-2 -bottom-px h-0.5 origin-left bg-signal transition-transform duration-300 sm:inset-x-3.5',
                       active ? 'scale-x-100' : 'scale-x-0'
                     )}
                   />

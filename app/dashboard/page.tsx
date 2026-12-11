@@ -156,9 +156,11 @@ export default function DashboardPage() {
 
     // Fetch Real Graph Data from Static JSON
     useEffect(() => {
+        let cancelled = false;
         fetch('/api/results')
             .then(res => res.json())
             .then((fullData: { data: Record<string, Record<string, ModelResult>> }) => {
+                if (cancelled) return;
                 const data = fullData.data[selectedSubj.id];
                 if (!data) return;
 
@@ -183,6 +185,7 @@ export default function DashboardPage() {
             })
             .catch(err => console.error("Failed to load results:", err));
 
+        return () => { cancelled = true; };
     }, [selectedSubj, selectedModel, viewMode]);
 
     const statusStyle = getStyle(selectedSubj.status);
