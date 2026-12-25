@@ -1,10 +1,10 @@
-data/
-results/
-src/
-backend/
-frontend/
-web_app/
-webapp/
+/data/
+/results/
+/src/
+/backend/
+/frontend/
+/web_app/
+/webapp/
 *.npy
 *.pt
 *.pth
@@ -12,6 +12,6 @@ webapp/
 *.ipynb
 export_data.py
 requirements.txt
-.venv/
-venv/
+/.venv/
+/venv/
 __pycache__/
