@@ -1,5 +1,6 @@
 import type { Metadata } from 'next';
-import { ConformalBand, LosoExplainer, PhaseChart, PipelineViz, Reveal } from '../components/viz';
+import Link from 'next/link';
+import { ConformalBand, LosoExplainer, PhaseChart, PipelineViz, ScrollRail } from '../components/viz';
 
 export const metadata: Metadata = { title: 'Method - PULSE' };
 
@@ -49,25 +50,38 @@ export default function ProcessPage() {
         </p>
       </header>
 
-      <ol className="relative space-y-16 border-l border-ink pl-7 sm:pl-12">
-        {STEPS.map((s, i) => (
-          <li key={s.title} className="relative">
-            <span className="absolute -left-[2.45rem] top-1 flex h-7 w-7 items-center justify-center bg-ink font-mono text-xs text-paper sm:-left-[3.7rem]" aria-hidden="true">
-              {i + 1}
-            </span>
-            <Reveal>
-              <h2 className="font-display text-3xl leading-tight sm:text-4xl">{s.title}</h2>
-              <p className="mt-3 max-w-[62ch] leading-relaxed text-ink-2">{s.body}</p>
-              <div className="mt-6">
-                {s.viz === 'pipeline' && <PipelineViz />}
-                {s.viz === 'phases' && <div className="glass max-w-xl p-5"><PhaseChart /></div>}
-                {s.viz === 'loso' && <div className="max-w-xl"><LosoExplainer /></div>}
-                {s.viz === 'cp' && <ConformalBand className="max-w-xl" />}
-              </div>
-            </Reveal>
-          </li>
-        ))}
-      </ol>
+      <div className="relative">
+        <ScrollRail />
+        <ol className="space-y-20 pl-7 sm:pl-12">
+          {STEPS.map((s, i) => {
+            const side = s.viz === 'phases' || s.viz === 'loso' || s.viz === 'cp';
+            return (
+              <li key={s.title} className={`relative ${side ? 'grid gap-6 lg:grid-cols-2 lg:gap-12' : ''}`}>
+                <span className="absolute left-[-41.5px] top-1 flex h-7 w-7 items-center justify-center bg-ink font-mono text-xs text-paper sm:left-[-61.5px]" aria-hidden="true">
+                  {i + 1}
+                </span>
+                <div className="min-w-0">
+                  <h2 className="font-display text-3xl leading-tight sm:text-4xl">{s.title}</h2>
+                  <p className="mt-3 max-w-[62ch] leading-relaxed text-ink-2">{s.body}</p>
+                </div>
+                {s.viz === 'pipeline' && <div className="mt-8"><PipelineViz /></div>}
+                {side && (
+                  <div className="min-w-0">
+                    {s.viz === 'phases' && <div className="glass p-5"><PhaseChart /></div>}
+                    {s.viz === 'loso' && <LosoExplainer />}
+                    {s.viz === 'cp' && <ConformalBand />}
+                  </div>
+                )}
+              </li>
+            );
+          })}
+        </ol>
+      </div>
+
+      <div className="mt-20 flex flex-wrap items-center justify-between gap-5 border-t border-ink pt-8">
+        <p className="font-display text-3xl leading-tight">Next: the results, subject by subject.</p>
+        <Link href="/dashboard" className="btn btn-ink">Open the results dashboard</Link>
+      </div>
     </div>
   );
 }

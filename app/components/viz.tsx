@@ -1,31 +1,30 @@
 'use client';
-import { useState, type ReactNode } from 'react';
-import { motion, useReducedMotion } from 'framer-motion';
+import { useRef, useState, type ReactNode } from 'react';
+import { motion, useInView, useReducedMotion, useScroll } from 'framer-motion';
 import { clsx } from 'clsx';
 import { PHASES } from './data';
 
-/* ---------- Motion primitives ---------- */
+/* ---------- Layout and motion primitives ---------- */
 
-const EASE = [0.2, 0.7, 0.2, 1] as const;
-
-export function Reveal({ children, delay = 0, className }: { children: ReactNode; delay?: number; className?: string }) {
-  const reduce = useReducedMotion();
+// Red fill over a rail as the reader scrolls past the parent; full and static under reduced motion (CSS).
+export function ScrollRail() {
+  const ref = useRef<HTMLDivElement>(null);
+  const { scrollYProgress } = useScroll({ target: ref, offset: ['start 70%', 'end 70%'] });
   return (
-    <motion.div
-      className={className}
-      initial={reduce ? false : { opacity: 0, y: 14 }}
-      whileInView={{ opacity: 1, y: 0 }}
-      viewport={{ once: true, margin: '-60px' }}
-      transition={{ duration: 0.6, delay, ease: EASE }}
-    >
-      {children}
-    </motion.div>
+    <div ref={ref} aria-hidden="true" className="pointer-events-none absolute inset-y-0 left-0 w-px bg-rule">
+      <motion.span
+        className="absolute inset-y-0 -left-px w-[3px] origin-top bg-signal motion-reduce:![transform:none]"
+        style={{ scaleY: scrollYProgress }}
+      />
+    </div>
   );
 }
 
 /* ---------- Deterministic signal helpers (SSR-safe, no Math.random) ---------- */
 
 const r1 = (n: number) => Math.round(n * 10) / 10;
+// Math.sin/exp can differ in the last digits between Node and browsers, so round before rendering.
+const r3 = (n: number) => Math.round(n * 1000) / 1000;
 
 function ppgPath(w: number, h: number, beats: number) {
   const pts: string[] = [];
@@ -73,10 +72,13 @@ const specCells = Array.from({ length: SPEC_COLS * SPEC_ROWS }, (_, k) => {
 });
 
 export function PipelineViz() {
+  // `reduce` only changes transitions and post-mount elements, never the server-rendered markup.
   const reduce = useReducedMotion();
+  const ref = useRef<HTMLOListElement>(null);
+  const inView = useInView(ref);
   const wave = ppgPath(200, 120, 5);
   return (
-    <ol className="grid gap-6 md:grid-cols-4 md:gap-5" aria-label="PULSE pipeline from PPG signal to prediction">
+    <ol ref={ref} className="grid gap-6 md:grid-cols-4 md:gap-5" aria-label="PULSE pipeline from PPG signal to prediction">
       <Stage title="PPG window" caption="16 s at 100 Hz, 1600 samples, 75% overlap between windows.">
         <svg viewBox="0 0 200 120" role="img" aria-label="Illustrative PPG waveform with a moving scan line" className="h-full w-full">
           <motion.path
@@ -85,12 +87,12 @@ export function PipelineViz() {
             stroke="#15191b"
             strokeWidth="1.6"
             pathLength={1}
-            initial={reduce ? false : { pathLength: 0 }}
+            initial={{ pathLength: 0 }}
             whileInView={{ pathLength: 1 }}
             viewport={{ once: true }}
-            transition={{ duration: 2.2, ease: 'easeInOut' }}
+            transition={{ duration: reduce ? 0 : 2.2, ease: 'easeInOut' }}
           />
-          {!reduce && (
+          {inView && !reduce && (
             <motion.rect
               y="0" width="1.5" height="120" fill="#d62f26"
               initial={{ x: 0 }}
@@ -103,16 +105,12 @@ export function PipelineViz() {
       <Stage title="STFT spectrogram" caption="Heart rate appears as a bright ridge in time-frequency space.">
         <svg viewBox="0 0 200 120" role="img" aria-label="Illustrative spectrogram with a curving bright ridge" className="h-full w-full">
           {specCells.map((p, i) => (
-            <motion.rect
+            <rect
               key={i}
               x={r1(p.c * (200 / SPEC_COLS))} y={r1(p.r * (120 / SPEC_ROWS))}
               width={r1(200 / SPEC_COLS + 0.3)} height={r1(120 / SPEC_ROWS + 0.3)}
               fill={p.v > 0.55 ? '#d62f26' : '#15191b'}
-              fillOpacity={p.v > 0.55 ? 0.35 + p.v * 0.65 : p.v * 0.55}
-              initial={reduce ? false : { opacity: 0 }}
-              whileInView={{ opacity: 1 }}
-              viewport={{ once: true }}
-              transition={{ delay: 0.6 + p.c * 0.04, duration: 0.3 }}
+              fillOpacity={r3(p.v > 0.55 ? 0.35 + p.v * 0.65 : p.v * 0.55)}
             />
           ))}
         </svg>
@@ -121,13 +119,7 @@ export function PipelineViz() {
         <svg viewBox="0 0 200 120" role="img" aria-label="Model blocks: convolution, BiLSTM, attention, regression head" className="h-full w-full">
           {[['Conv', 8], ['BiLSTM', 56], ['Attn', 104], ['Head', 152]].map(([t, x], i) => (
             <g key={t as string}>
-              <motion.rect
-                x={x as number} y="38" width="40" height="44" fill={i === 2 ? '#d62f26' : '#f5f6f2'} stroke="#15191b" strokeWidth="1.2"
-                initial={reduce ? false : { opacity: 0, y: 8 }}
-                whileInView={{ opacity: 1, y: 0 }}
-                viewport={{ once: true }}
-                transition={{ delay: 0.15 * i, duration: 0.5, ease: EASE }}
-              />
+              <rect x={x as number} y="38" width="40" height="44" fill={i === 2 ? '#d62f26' : '#f5f6f2'} stroke="#15191b" strokeWidth="1.2" />
               <text x={(x as number) + 20} y="64" textAnchor="middle" fontSize="8.5" fontFamily="var(--font-mono)" fill={i === 2 ? '#fff' : '#15191b'}>{t}</text>
             </g>
           ))}
@@ -140,10 +132,10 @@ export function PipelineViz() {
           <motion.path
             d="M0 65 C40 54 70 80 100 71 S160 57 200 69"
             fill="none" stroke="#d62f26" strokeWidth="2" pathLength={1}
-            initial={reduce ? false : { pathLength: 0 }}
+            initial={{ pathLength: 0 }}
             whileInView={{ pathLength: 1 }}
             viewport={{ once: true }}
-            transition={{ delay: 1.2, duration: 1.4, ease: 'easeInOut' }}
+            transition={reduce ? { duration: 0 } : { delay: 1.2, duration: 1.4, ease: 'easeInOut' }}
           />
         </svg>
       </Stage>
@@ -171,32 +163,40 @@ export function ConformalBand({ className }: { className?: string }) {
           <path d={truth} fill="none" stroke="#e9ece6" strokeOpacity="0.8" strokeWidth="1" strokeDasharray="4 4" />
           <motion.path
             d={line} fill="none" stroke="#ff5a4d" strokeWidth="2.2" pathLength={1}
-            initial={reduce ? false : { pathLength: 0 }}
+            initial={{ pathLength: 0 }}
             whileInView={{ pathLength: 1 }}
             viewport={{ once: true }}
-            transition={{ duration: 2, ease: 'easeInOut' }}
+            transition={{ duration: reduce ? 0 : 2, ease: 'easeInOut' }}
           />
-          <text x="10" y="270" fontSize="10" fontFamily="var(--font-mono)" fill="#9aa4a8">time (s)</text>
-          <text x="470" y="270" fontSize="10" fontFamily="var(--font-mono)" textAnchor="end" fill="#9aa4a8">illustrative data</text>
+          <text x="10" y="270" fontSize="13" fontFamily="var(--font-mono)" fill="#9aa4a8">time (s)</text>
+          <text x="470" y="270" fontSize="13" fontFamily="var(--font-mono)" textAnchor="end" fill="#9aa4a8">illustrative data</text>
         </svg>
+        <figcaption className="flex flex-wrap gap-x-5 gap-y-1.5 border-t border-white/15 px-3 py-2.5 font-mono text-xs text-[#e9ece6]">
+          <Key label="Prediction"><path d="M0 6h26" stroke="#ff5a4d" strokeWidth="2.2" /></Key>
+          <Key label="90% target interval"><rect width="26" height="12" fill="#d62f26" fillOpacity="0.22" /><path d="M0 .5h26M0 11.5h26" stroke="#d62f26" strokeOpacity="0.55" /></Key>
+          <Key label="Ground truth"><path d="M0 6h26" stroke="#e9ece6" strokeOpacity="0.8" strokeDasharray="4 4" /></Key>
+        </figcaption>
       </div>
-      <figcaption className="label-mono mt-2 flex flex-wrap gap-x-5 gap-y-1">
-        <span><span className="mr-1.5 inline-block h-0.5 w-4 bg-[#ff5a4d] align-middle" />Prediction</span>
-        <span><span className="mr-1.5 inline-block h-2.5 w-4 bg-signal/30 align-middle" />90% target interval</span>
-        <span><span className="mr-1.5 inline-block w-4 border-t border-dashed border-ink align-middle" />Ground truth</span>
-      </figcaption>
     </figure>
+  );
+}
+
+function Key({ label, children }: { label: string; children: ReactNode }) {
+  return (
+    <span className="inline-flex items-center gap-1.5">
+      <svg width="26" height="12" aria-hidden="true">{children}</svg>
+      {label}
+    </span>
   );
 }
 
 /* ---------- Phase 1-3 MAE comparison (README table) ---------- */
 
 export function PhaseChart() {
-  const reduce = useReducedMotion();
   return (
     <div role="group" aria-label="Mean absolute error in BPM by phase, lower is better">
       <ul className="space-y-5">
-        {PHASES.map((p, i) => {
+        {PHASES.map((p) => {
           const best = p.phase === 3;
           return (
             <li key={p.phase}>
@@ -210,14 +210,7 @@ export function PhaseChart() {
                 </span>
               </div>
               <div className="h-3 bg-paper-2">
-                <motion.div
-                  className={clsx('h-full origin-left', best ? 'bg-signal' : 'bg-ink/80')}
-                  style={{ width: `${(p.mae / 11.11) * 100}%` }}
-                  initial={reduce ? false : { scaleX: 0 }}
-                  whileInView={{ scaleX: 1 }}
-                  viewport={{ once: true }}
-                  transition={{ duration: 0.9, delay: 0.1 + i * 0.15, ease: EASE }}
-                />
+                <div className={clsx('h-full', best ? 'bg-signal' : 'bg-ink/80')} style={{ width: `${(p.mae / 11.11) * 100}%` }} />
               </div>
               <p className="label-mono mt-1">{p.arch}, {p.params} parameters, {p.delta}{p.phase > 1 ? ' than baseline' : ''}</p>
             </li>
@@ -235,7 +228,7 @@ export function LosoExplainer() {
   return (
     <div className="glass p-4 sm:p-5">
       <p className="label-mono mb-3" id="loso-label">Select a subject to hold out. Every other subject trains the model.</p>
-      <div role="group" aria-labelledby="loso-label" className="grid grid-cols-11 gap-1.5">
+      <div role="group" aria-labelledby="loso-label" className="grid grid-cols-6 gap-1.5 sm:grid-cols-11">
         {Array.from({ length: 22 }, (_, i) => i + 1).map((n) => (
           <button
             key={n}
@@ -244,15 +237,18 @@ export function LosoExplainer() {
             aria-label={`Hold out subject ${n}`}
             onClick={() => setHeld(n)}
             className={clsx(
-              'aspect-square font-mono text-[0.7rem] transition-all duration-200 sm:text-xs',
-              held === n ? 'scale-110 bg-signal text-white' : 'border border-rule bg-sheet text-graphite hover:border-ink hover:text-ink'
+              'aspect-square font-mono text-xs transition-colors duration-200',
+              held === n ? 'bg-signal font-medium text-white' : 'border border-rule bg-sheet text-graphite hover:border-ink hover:text-ink'
             )}
           >
             {n}
           </button>
         ))}
       </div>
-      <div className="mt-4 grid gap-3 text-sm sm:grid-cols-2" aria-live="polite">
+      <p className="mt-4 border-t border-ink pt-3 font-mono text-lg">
+        21 train <span className="text-graphite">/</span> <span className="text-signal-deep">1 test</span>
+      </p>
+      <div className="mt-2 grid gap-2 text-sm sm:grid-cols-2" aria-live="polite">
         <p><span className="label-mono mr-2">Train</span>21 subjects, including the noisy ones</p>
         <p><span className="label-mono mr-2">Test</span>subject S{held}, never seen in training</p>
       </div>

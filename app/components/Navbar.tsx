@@ -16,9 +16,9 @@ export default function Navbar() {
     <header className="fixed inset-x-0 top-0 z-50 px-3 pt-3">
       <nav
         aria-label="Primary"
-        className="glass mx-auto flex max-w-6xl items-center justify-between gap-3 px-4 py-2.5"
+        className="glass mx-auto flex max-w-6xl items-center justify-between gap-3 px-3 py-1 sm:px-4"
       >
-        <Link href="/" className="flex items-center gap-2.5" aria-label="PULSE home">
+        <Link href="/" className="flex min-h-11 items-center gap-2.5" aria-label="PULSE home">
           <svg width="30" height="16" viewBox="0 0 30 16" aria-hidden="true" className="text-signal">
             <path d="M0 9h8l2-6 4 12 3-9 2 3h11" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round" strokeLinecap="round" />
           </svg>
@@ -33,7 +33,7 @@ export default function Navbar() {
                   href={item.href}
                   aria-current={active ? 'page' : undefined}
                   className={clsx(
-                    'relative block px-2 py-2 text-[0.82rem] transition-colors sm:px-3.5 sm:text-sm',
+                    'relative flex min-h-11 items-center px-2 text-[0.82rem] transition-colors sm:px-3.5 sm:text-sm',
                     active ? 'text-ink' : 'text-graphite hover:text-ink'
                   )}
                 >

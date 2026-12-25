@@ -12,13 +12,16 @@
   --color-signal-deep: #b3231c;
   --color-steel: #3c6a86;
   --color-amber: #c98a12;
+  /* series colours on the dark scope panels (validated for CVD and contrast) */
+  --color-scope-red: #ef5348;
+  --color-scope-blue: #4f9ec9;
 
   --font-display: var(--font-display), ui-serif, Georgia, serif;
   --font-sans: var(--font-sans), ui-sans-serif, system-ui, sans-serif;
   --font-mono: var(--font-mono), ui-monospace, monospace;
 }
 
-html { scroll-behavior: smooth; }
+html { scroll-behavior: smooth; position: relative; }
 body {
   background: var(--color-paper);
   color: var(--color-ink);
@@ -62,7 +65,7 @@ body {
 
 .label-mono {
   font-family: var(--font-mono);
-  font-size: 0.72rem;
+  font-size: 0.75rem;
   letter-spacing: 0.02em;
   color: var(--color-graphite);
 }
@@ -73,19 +76,48 @@ body {
   border-radius: 2px;
 }
 
+h1, h2, h3 { text-wrap: balance; }
+p { text-wrap: pretty; }
+
+@layer components {
+  .btn {
+    display: inline-flex;
+    min-height: 2.75rem;
+    align-items: center;
+    padding: 0 1.25rem;
+    font-size: 0.875rem;
+    border: 1px solid transparent;
+    transition: background-color 0.2s, color 0.2s, border-color 0.2s, transform 0.2s;
+    touch-action: manipulation;
+  }
+  .btn:active { transform: translateY(1px); }
+  .btn-ink { background: var(--color-ink); color: var(--color-paper); }
+  .btn-ink:hover { background: var(--color-signal-deep); color: #fff; }
+  .btn-line { border-color: var(--color-ink); background: var(--color-sheet); }
+  .btn-line:hover { background: var(--color-ink); color: var(--color-paper); }
+  .btn-signal { background: var(--color-signal); color: #fff; }
+  .btn-signal:hover { background: var(--color-signal-deep); }
+}
+.panel-dark :focus-visible, .panel-dark:focus-visible { outline-color: #ff8a80; }
+
 /* Signal trace draw + scan animation */
 @keyframes trace { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
 .trace-draw { stroke-dasharray: 1; stroke-dashoffset: 1; animation: trace 2.4s cubic-bezier(.6,.05,.2,1) .2s forwards; }
 @keyframes scan { from { transform: translateX(0); } to { transform: translateX(100%); } }
-@keyframes blink { 50% { opacity: .25; } }
-.live-dot { animation: blink 1.6s steps(2, jump-none) infinite; }
 
 .custom-scrollbar::-webkit-scrollbar { width: 6px; }
 .custom-scrollbar::-webkit-scrollbar-thumb { background: #4a5358; border-radius: 3px; }
 
+/* The subject sheet is written out as it scrolls into view; static where unsupported */
+@keyframes sweep { from { clip-path: inset(0 100% 0 0); } to { clip-path: inset(0); } }
+@supports (animation-timeline: view()) {
+  @media (prefers-reduced-motion: no-preference) {
+    .sweep { animation: sweep linear both; animation-timeline: view(); animation-range: entry 0% entry 300%; }
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   html { scroll-behavior: auto; }
   .trace-draw { animation: none; stroke-dashoffset: 0; }
-  .live-dot { animation: none; }
   *, ::before, ::after { transition-duration: 0.01ms !important; animation-duration: 0.01ms !important; }
 }

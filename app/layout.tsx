@@ -7,6 +7,8 @@ const display = Instrument_Serif({ subsets: ['latin'], weight: '400', style: ['n
 const sans = Hanken_Grotesk({ subsets: ['latin'], variable: '--font-sans' });
 const mono = IBM_Plex_Mono({ subsets: ['latin'], weight: ['400', '500'], variable: '--font-mono' });
 
+export const viewport = { themeColor: '#e9ece6' };
+
 export const metadata: Metadata = {
   title: 'PULSE - PPG Heart-Rate Estimation with Uncertainty',
   description:
@@ -27,9 +29,12 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         <main id="main" className="pt-20">
           {children}
         </main>
-        <footer className="mt-24 border-t border-rule">
-          <div className="mx-auto flex max-w-6xl flex-col gap-2 px-5 py-8 sm:flex-row sm:justify-between">
-            <p className="label-mono">PULSE: PPG-based Uncertainty-aware Learning for Signal Estimation</p>
+        <footer className="mt-24 border-t border-ink">
+          <div className="mx-auto flex max-w-6xl flex-col gap-4 px-5 py-8 sm:flex-row sm:items-end sm:justify-between">
+            <div>
+              <p className="font-display text-3xl leading-none">PULSE</p>
+              <p className="label-mono mt-2">PPG-based Uncertainty-aware Learning for Signal Estimation</p>
+            </div>
             <p className="label-mono">University of Southampton MSc AI dissertation</p>
           </div>
         </footer>

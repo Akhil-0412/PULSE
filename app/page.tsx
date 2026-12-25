@@ -1,6 +1,7 @@
 import Link from 'next/link';
-import { ConformalBand, PhaseChart, PipelineViz, Reveal, SectionHead, Stat } from './components/viz';
+import { ConformalBand, PhaseChart, PipelineViz, SectionHead, Stat } from './components/viz';
 import HeroTrace from './components/HeroTrace';
+import SubjectSheet from './components/SubjectSheet';
 
 export default function Home() {
   return (
@@ -18,10 +19,10 @@ export default function Home() {
               subjects, motion-corrupted ones included.
             </p>
             <div className="mt-8 flex flex-wrap gap-3">
-              <Link href="/dashboard" className="bg-ink px-5 py-3 text-sm text-paper transition-colors hover:bg-signal">
+              <Link href="/dashboard" className="btn btn-ink">
                 Open the results dashboard
               </Link>
-              <Link href="/process" className="border border-ink px-5 py-3 text-sm transition-colors hover:bg-ink hover:text-paper">
+              <Link href="/process" className="btn btn-line">
                 Read the method
               </Link>
             </div>
@@ -33,21 +34,21 @@ export default function Home() {
       <div className="mx-auto max-w-6xl space-y-28 px-5 pt-20">
         <section aria-labelledby="pipe-title">
           <SectionHead id="pipe-title" kicker="Pipeline" title="From raw signal to an estimate with bounds" />
-          <Reveal><PipelineViz /></Reveal>
+          <PipelineViz />
         </section>
 
         <section aria-labelledby="results-title">
           <SectionHead id="results-title" kicker="Key results" title="Better accuracy from a smaller model" />
           <div className="grid gap-10 lg:grid-cols-[1fr_1.1fr]">
-            <Reveal className="grid grid-cols-2 gap-x-6 gap-y-8">
+            <div className="grid grid-cols-2 gap-x-6 gap-y-8">
               <Stat value="5.40" unit="BPM" label="Mean absolute error of AttentionCNNLSTM under LOSO" />
-              <Stat value="90%+" label="Coverage from conformal intervals at alpha = 0.1" />
+              <Stat value="78%" label="Average coverage across subjects, against a 90% target" />
               <Stat value="1.5M" label="Parameters, down from about 2.0M for ResNet-1D" />
               <Stat value="22" label="Subjects validated, none excluded for noise" />
-            </Reveal>
-            <Reveal delay={0.1} className="glass p-5">
+            </div>
+            <div className="glass p-5">
               <PhaseChart />
-            </Reveal>
+            </div>
           </div>
         </section>
 
@@ -60,16 +61,16 @@ export default function Home() {
               not seen, which improves generalisation.
             </p>
           </div>
-          <Reveal className="panel-dark ecg-grid-dark p-5 font-mono text-sm leading-relaxed">
+          <div className="panel-dark ecg-grid-dark p-5 font-mono text-sm leading-relaxed">
             <p><span className="text-[#9aa4a8]">Generator </span>z(128) to Linear, Reshape(512, 25), ConvT1d up, (4, 1600)</p>
             <p className="mt-3"><span className="text-[#9aa4a8]">Discriminator </span>(4, 1600) to Conv1d down with spectral norm, Linear, real or fake</p>
-          </Reveal>
+          </div>
         </section>
 
         <section aria-labelledby="cp-title" className="grid gap-10 lg:grid-cols-[1fr_1.1fr] lg:items-center">
-          <Reveal className="lg:order-2">
+          <div className="lg:order-2">
             <ConformalBand />
-          </Reveal>
+          </div>
           <div>
             <SectionHead id="cp-title" kicker="Uncertainty" title="Every prediction carries an interval" />
             <p className="max-w-[56ch] leading-relaxed text-ink-2">
@@ -79,14 +80,15 @@ export default function Home() {
           </div>
         </section>
 
-        <section aria-labelledby="cta-title" className="panel-dark ecg-grid-dark px-6 py-12 sm:px-12">
-          <h2 id="cta-title" className="max-w-xl font-display text-4xl leading-tight sm:text-5xl">
-            Inspect predictions subject by subject
-          </h2>
-          <p className="mt-4 max-w-[50ch] text-[#c3cac8]">
-            Compare ResNet-1D and AttentionCNNLSTM on any of the 22 subjects, with prediction, ground truth and the conformal band.
+        <section aria-labelledby="sheet-title">
+          <SectionHead id="sheet-title" kicker="Subject by subject" title="All 22 subjects, the hard ones included" />
+          <p className="-mt-4 mb-8 max-w-[62ch] leading-relaxed text-ink-2">
+            Each panel is AttentionCNNLSTM on a subject it never trained on: 100 evenly spaced windows of prediction, conformal
+            interval and ECG-derived ground truth, all drawn to the same scale. Some track closely; some miss badly.
+            Select one to inspect it.
           </p>
-          <Link href="/dashboard" className="mt-7 inline-block bg-signal px-5 py-3 text-sm text-white transition-colors hover:bg-signal-deep">
+          <SubjectSheet />
+          <Link href="/dashboard" className="btn btn-signal mt-7">
             Open the results dashboard
           </Link>
         </section>

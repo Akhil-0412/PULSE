@@ -36,7 +36,7 @@ Traditional approaches fail on noisy, real-world data because they:
 - ✅ Trains on **ALL subjects** including noisy, motion-corrupted samples
 - ✅ Converts PPG signals to **spectrograms** — enabling the CNN to learn heart rate as a time-frequency pattern
 - ✅ Augments training data by **15%** using a **DCGAN** synthetic data generator
-- ✅ Provides **uncertainty bounds** via Conformal Prediction (90%+ coverage guarantee)
+- ✅ Provides **uncertainty bounds** via Conformal Prediction (90% target; 78% average coverage across subjects)
 
 ---
 
@@ -87,7 +87,7 @@ We iteratively improved our approach through three phases:
 
 ### Key Results
 - 🎯 **5.40 BPM** Mean Absolute Error (approaching clinical-grade accuracy)
-- 📈 **90%+ Coverage** with Conformal Prediction uncertainty intervals
+- 📈 **78% average coverage** across subjects from Conformal Prediction intervals (90% target)
 - 📊 **15% data augmentation** via DCGAN synthetic PPG generation
 - ⚡ **Real-time inference** on consumer GPUs with mixed-precision (AMP)
 

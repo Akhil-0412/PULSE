@@ -1,6 +1,6 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
-import { PhaseChart, Reveal } from '../components/viz';
+import { PhaseChart } from '../components/viz';
 import { PHASES } from '../components/data';
 
 export const metadata: Metadata = { title: 'Architecture - PULSE' };
@@ -35,29 +35,31 @@ export default function ArchitecturePage() {
       </header>
 
       <div className="grid gap-12 lg:grid-cols-[1.2fr_1fr]">
-        <section aria-labelledby="stack-title">
+        <section aria-labelledby="stack-title" className="min-w-0">
           <h2 id="stack-title" className="sr-only">Layer stack</h2>
-          <ol className="space-y-0">
+          <ol>
             {LAYERS.map((l, i) => (
               <li key={l.name}>
-                <Reveal delay={i * 0.05}>
-                  <div className={l.accent ? 'border border-signal bg-signal/10 p-4' : 'glass p-4'}>
+                <div className={`p-4 ${l.accent ? 'border border-signal bg-signal/10' : 'glass'}`}>
+                  <div>
                     <div className="flex flex-wrap items-baseline justify-between gap-x-4">
                       <h3 className="font-semibold">{l.name}</h3>
                       <p className="font-mono text-[0.78rem] text-graphite">{l.spec}</p>
                     </div>
                     <p className="mt-1 text-sm text-ink-2">{l.note}</p>
                   </div>
-                </Reveal>
+                </div>
                 {i < LAYERS.length - 1 && (
-                  <div aria-hidden="true" className="mx-auto h-5 w-px bg-ink" />
+                  <svg aria-hidden="true" width="12" height="26" viewBox="0 0 12 26" className="mx-auto block text-ink">
+                    <path d="M6 0v23M1.5 18.5 6 23l4.5-4.5" fill="none" stroke="currentColor" strokeWidth="1.4" />
+                  </svg>
                 )}
               </li>
             ))}
           </ol>
         </section>
 
-        <div className="space-y-10">
+        <div className="min-w-0 space-y-10">
           <section aria-labelledby="train-title">
             <h2 id="train-title" className="mb-4 font-display text-3xl">Training</h2>
             <dl className="border-t border-ink">
@@ -79,8 +81,20 @@ export default function ArchitecturePage() {
 
       <section aria-labelledby="table-title" className="mt-20">
         <h2 id="table-title" className="mb-4 font-display text-3xl">Phase comparison</h2>
-        <div className="overflow-x-auto">
-          <table className="w-full min-w-[560px] border-t border-ink text-left text-sm">
+        <ul className="border-t border-ink sm:hidden">
+          {PHASES.map((p) => (
+            <li key={p.phase} className={`border-b border-rule py-3 text-sm ${p.phase === 3 ? 'font-semibold text-signal-deep' : ''}`}>
+              <div className="flex justify-between gap-3">
+                <span>Phase {p.phase}: {p.name}</span>
+                <span className="shrink-0 font-mono">{p.mae.toFixed(2)} BPM</span>
+              </div>
+              <p className="mt-1">{p.arch}</p>
+              <p className="label-mono mt-1">vs baseline: {p.delta}. Parameters: {p.params}</p>
+            </li>
+          ))}
+        </ul>
+        <div className="hidden overflow-x-auto sm:block">
+          <table className="w-full border-t border-ink text-left text-sm">
             <caption className="sr-only">Mean absolute error and parameters by phase</caption>
             <thead>
               <tr className="label-mono border-b border-rule">
@@ -106,7 +120,7 @@ export default function ArchitecturePage() {
             </tbody>
           </table>
         </div>
-        <Link href="/dashboard" className="mt-8 inline-block bg-ink px-5 py-3 text-sm text-paper transition-colors hover:bg-signal">
+        <Link href="/dashboard" className="btn btn-ink mt-8">
           See per-subject results
         </Link>
       </section>
